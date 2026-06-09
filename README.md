@@ -1,10 +1,3 @@
-# breast-cancer-detection-model-
-# here we use the Densenet121 with svm to detect breast cancer with tumor size and Grad-CAM. it gives accuracy 99.65% and test accuracy is 98.95 %
-# code 
-# ============================================================
-# here import files for deep learning
-# ============================================================
-
 import os
 import cv2
 import numpy as np
@@ -21,25 +14,25 @@ from sklearn.svm import SVC
 from sklearn.metrics import accuracy_score, classification_report
 from sklearn.utils.class_weight import compute_class_weight
 
-
+# ============================================================
 # 📁 PATHS
-
-cancer_path = "/content/drive/MyDrive/Colab Notebooks/datset/Breast Cancer Dataset/originaldata/Original Dataset/Cancer"
-non_cancer_path = "/content/drive/MyDrive/Colab Notebooks/datset/Breast Cancer Dataset/originaldata/Original Dataset/Non-Cancer"
-mask_path = "/content/drive/MyDrive/Colab Notebooks/datset/Breast Cancer Dataset/originaldata/Original Dataset/Cancermask"
+# ============================================================
+cancer_path = "/content/drive/MyDrive/Colab Notebooks/datset/Mammogram images/Breast Cancer Dataset/originaldata/Original Dataset/Cancer"
+non_cancer_path = "/content/drive/MyDrive/Colab Notebooks/datset/Mammogram images/Breast Cancer Dataset/originaldata/Original Dataset/Non-Cancer"
+mask_path = "/content/drive/MyDrive/Colab Notebooks/datset/Mammogram images/Breast Cancer Dataset/originaldata/Original Dataset/Cancermask"
 
 IMG_SIZE = 224
 
 # ============================================================
-# PREPROCESSING STEP with image size 224*224
+# 🧼 PREPROCESS
 # ============================================================
 def preprocess(img):
     img = cv2.resize(img, (IMG_SIZE, IMG_SIZE))
     return img / 255.0
 
-
-# ROI EXTRACTION
-
+# ============================================================
+# 🎯 ROI EXTRACTION
+# ============================================================
 def extract_roi(img, mask):
     mask = cv2.resize(mask, (IMG_SIZE, IMG_SIZE))
     _, mask = cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)
@@ -49,9 +42,9 @@ def extract_roi(img, mask):
 
     return cv2.bitwise_and(img, img, mask=mask)
 
-
-# LOAD DATASET
-
+# ============================================================
+# 📦 LOAD DATA
+# ============================================================
 X, y = [], []
 
 def load_data(path, label):
@@ -81,25 +74,25 @@ load_data(non_cancer_path, 0)
 X = np.array(X)
 y = np.array(y)
 
-
-# TEST(20%) AND TRAIN(80%) SPLIT
-
+# ============================================================
+# 🔀 SPLIT
+# ============================================================
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, stratify=y
 )
 
-
-# CLASS WEIGHT 
-
+# ============================================================
+# ⚖️ CLASS WEIGHT (OPTIONAL FOR SVM)
+# ============================================================
 class_weights = compute_class_weight(
     class_weight='balanced',
     classes=np.unique(y_train),
     y=y_train
 )
 
-
-# DENSENET121 for FEATURE EXTRACTOR
-
+# ============================================================
+# 🧠 DENSENET121 FEATURE EXTRACTOR
+# ============================================================
 base_model = DenseNet121(weights='imagenet', include_top=False, input_shape=(224,224,3))
 
 x = base_model.output
@@ -107,30 +100,33 @@ x = GlobalAveragePooling2D()(x)
 
 feature_model = Model(inputs=base_model.input, outputs=x)
 
-#  FEATURE EXTRACTION
-
+# ============================================================
+# 🔥 FEATURE EXTRACTION
+# ============================================================
 print("Extracting features...")
 
 X_train_feat = feature_model.predict(X_train, batch_size=16, verbose=1)
 X_test_feat = feature_model.predict(X_test, batch_size=16, verbose=1)
 
-
-#  FEATURE SCALING
-
+# ============================================================
+# 📏 FEATURE SCALING
+# ============================================================
 scaler = StandardScaler()
 X_train_feat = scaler.fit_transform(X_train_feat)
 X_test_feat = scaler.transform(X_test_feat)
 
-
-#  SVM CLASSIFIER used for cancer and non-cancer detection
-
+# ============================================================
+# 🤖 SVM CLASSIFIER
+# ============================================================
 svm = SVC(kernel='rbf', probability=True, class_weight='balanced')
 svm.fit(X_train_feat, y_train)
 
-
-
+# ============================================================
+# 📊 EVALUATION
+# ============================================================
+# ============================================================
 # 📊 EVALUATION (TRAIN + TEST ACCURACY)
-
+# ============================================================
 
 # Train Accuracy
 train_pred = svm.predict(X_train_feat)
@@ -158,9 +154,9 @@ from sklearn.metrics import confusion_matrix
 cm = confusion_matrix(y_test, test_pred)
 print("\nConfusion Matrix:\n", cm)
 
-
-#  GRAD-CAM 
-
+# ============================================================
+# 🔥 GRAD-CAM (USES CNN ONLY)
+# ============================================================
 def make_gradcam_heatmap(img_array, model, last_conv_layer_name="conv5_block16_concat"):
 
     grad_model = tf.keras.models.Model(
@@ -182,9 +178,12 @@ def make_gradcam_heatmap(img_array, model, last_conv_layer_name="conv5_block16_c
     heatmap = tf.maximum(heatmap, 0) / tf.reduce_max(heatmap)
     return heatmap.numpy()
 
-
-
-# TUMOR SIZE FUNCTION 
+# ============================================================
+# 🎯 FULL VISUALIZATION
+# ============================================================
+# ============================================================
+# 📏 TUMOR SIZE FUNCTION (ADD HERE)
+# ============================================================
 def calculate_tumor_size(mask_path):
 
     mask = cv2.imread(mask_path, 0)
@@ -206,7 +205,9 @@ def calculate_tumor_size(mask_path):
     diameter_mm = 2 * np.sqrt(area_mm2 / np.pi)
 
     return round(diameter_mm / 10, 2)  # in cm
-
+    # ============================================================
+# 📦 TUMOR BOUNDING BOX + SIZE (RECTANGLE)
+# ============================================================
 def get_tumor_box_and_size(mask_path):
 
     mask = cv2.imread(mask_path, 0)
@@ -217,18 +218,18 @@ def get_tumor_box_and_size(mask_path):
     mask = cv2.resize(mask, (224,224))
     _, mask = cv2.threshold(mask, 127, 255, cv2.THRESH_BINARY)
 
-
+    # Find contours
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
     if len(contours) == 0:
         return None, None, None
 
- 
+    # Largest tumor
     c = max(contours, key=cv2.contourArea)
 
     x, y, w, h = cv2.boundingRect(c)
 
-  
+    # Pixel → mm conversion
     pixel_spacing = 0.1  # mm per pixel (adjust if known)
 
     width_cm = (w * pixel_spacing) / 10
@@ -251,16 +252,18 @@ def show_result(img_path, mask_path=None):
 
     img_input = np.expand_dims(roi/255.0, axis=0)
 
-  
+    # =========================
+    # 🔥 PREDICTION (SVM)
+    # =========================
     feat = feature_model.predict(img_input)
     feat = scaler.transform(feat)
 
     prob = svm.predict_proba(feat)[0][1]
     label = "Cancer" if prob > 0.4 else "Non-Cancer"
 
-   
-    #  TUMOR BOX + SIZE
-  
+    # =========================
+    # 📦 TUMOR BOX + SIZE
+    # =========================
     box, w_cm, h_cm, area = None, None, None, None
 
     if label == "Cancer" and mask_path is not None:
@@ -269,9 +272,9 @@ def show_result(img_path, mask_path=None):
         if result is not None and result[0] is not None:
             box, w_cm, h_cm, area = result
 
-   
-    #  TUMOR SIZE 
-    
+    # =========================
+    # 📏 TUMOR SIZE (CIRCLE)
+    # =========================
     tumor_size = "N/A"
 
     if label == "Cancer" and mask_path is not None:
@@ -281,9 +284,9 @@ def show_result(img_path, mask_path=None):
     print("Probability:", prob)
     print("Tumor Size (cm):", tumor_size)
 
-   
-    #  GRAD-CAM
- 
+    # =========================
+    # 🔥 GRAD-CAM
+    # =========================
     heatmap = make_gradcam_heatmap(img_input, base_model)
     heatmap = cv2.resize(heatmap, (224,224))
     heatmap = np.uint8(255 * heatmap)
@@ -291,9 +294,9 @@ def show_result(img_path, mask_path=None):
 
     overlay = heatmap * 0.4 + roi
 
-  
-    #  DRAW BOX
- 
+    # =========================
+    # 🟥 DRAW BOX
+    # =========================
     img_box = roi.copy()
 
     if box is not None:
@@ -304,6 +307,9 @@ def show_result(img_path, mask_path=None):
         cv2.putText(img_box, text, (x, y-10),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0,255,0), 2)
 
+    # =========================
+    # 🎯 FINAL VISUALIZATION
+    # =========================
     plt.figure(figsize=(12,4))
 
     # Original
@@ -328,19 +334,101 @@ def show_result(img_path, mask_path=None):
 
     plt.tight_layout()
     plt.show()
-output 
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+cm = np.array([[115,6],
+               [1,22]])
+
+plt.figure(figsize=(7,6))
+
+sns.heatmap(cm,
+            annot=True,
+            fmt='d',
+            square=True,
+            cmap='Blues',
+            cbar=True,
+            linewidths=1,
+            linecolor='black',
+            annot_kws={"size":16})
+
+plt.xlabel('Predicted Label', fontsize=14)
+plt.ylabel('True Label', fontsize=14)
+plt.xticks([0.5,1.5], ['Non-Cancer','Cancer'], fontsize=12)
+plt.yticks([0.5,1.5], ['Non-Cancer','Cancer'], fontsize=12)
+
+plt.title('Confusion Matrix of DenseNet121-SVM',
+          fontsize=16)
+
+plt.tight_layout()
+
+plt.savefig("IEEE_Confusion_Matrix.tif",
+            dpi=300)
+
+plt.show()
+from sklearn.metrics import roc_curve, roc_auc_score
+import matplotlib.pyplot as plt
+
+y_prob = svm.predict_proba(X_test_feat)[:,1]
+
+fpr, tpr, thresholds = roc_curve(y_test, y_prob)
+auc_score = roc_auc_score(y_test, y_prob)
+
+plt.figure(figsize=(6,5))
+plt.plot(fpr, tpr, linewidth=2,
+         label=f'AUC = {auc_score:.4f}')
+plt.plot([0,1],[0,1],'--')
+plt.xlabel("False Positive Rate")
+plt.ylabel("True Positive Rate")
+plt.title("ROC Curve")
+plt.legend()
+plt.grid(True)
+plt.savefig("ROC_Curve.png", dpi=300, bbox_inches='tight')
+plt.show()
+from sklearn.model_selection import StratifiedKFold
+from sklearn.metrics import accuracy_score
+import numpy as np
+
+kf = StratifiedKFold(n_splits=5,
+                     shuffle=True,
+                     random_state=42)
+
+fold_accuracies = []
+
+for fold, (train_idx, test_idx) in enumerate(kf.split(X, y), 1):
+
+    X_train, X_test = X[train_idx], X[test_idx]
+    y_train, y_test = y[train_idx], y[test_idx]
+
+    # DenseNet Features
+    X_train_feat = feature_model.predict(X_train, verbose=0)
+    X_test_feat = feature_model.predict(X_test, verbose=0)
+
+    # Scaling
+    scaler = StandardScaler()
+    X_train_feat = scaler.fit_transform(X_train_feat)
+    X_test_feat = scaler.transform(X_test_feat)
+
+    # SVM
+    svm = SVC(kernel='rbf',
+              probability=True,
+              class_weight='balanced')
+
+    svm.fit(X_train_feat, y_train)
+
+    pred = svm.predict(X_test_feat)
+
+    acc = accuracy_score(y_test, pred)
+
+    fold_accuracies.append(acc)
+
+    print(f"Fold {fold}: {acc:.4f}")
+
+print("\nCross Validation Results")
+print(f"Mean Accuracy: {np.mean(fold_accuracies):.4f}")
+print(f"Std Deviation: {np.std(fold_accuracies):.4f}")
 show_result(
-    "/content/drive/MyDrive/Colab Notebooks/datset/Mammogram Mastery A Robust Dataset/Breast Cancer Dataset/originaldata/Original Dataset/Cancer/IMG (100).jpg",
-                    "/content/drive/MyDrive/Colab Notebooks/datset/Breast Cancer Dataset/originaldata/Original Dataset/Cancermask/IMG (100).jpg"
+    "/content/drive/MyDrive/Colab Notebooks/datset/Mammogram Mastery A Robust Dataset for Breast Cancer Detection and Medical Education/Breast Cancer Dataset/originaldata/Original Dataset/Cancer/IMG (100).jpg",
+                    "/content/drive/MyDrive/Colab Notebooks/datset/Mammogram images/Breast Cancer Dataset/originaldata/Original Dataset/Cancermask/IMG (100).jpg"
 )
-1/1 ━━━━━━━━━━━━━━━━━━━━ 0s 248ms/step
-Prediction: Cancer
-Probability: 0.99112228738952
-Tumor Size (cm): 0.78
-/usr/local/lib/python3.12/dist-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
-Expected: [['keras_tensor']]
-Received: inputs=Tensor(shape=(1, 224, 224, 3))
-  warnings.warn(msg)
-Prediction: Non-Cancer
-Probability: 0.0008135980773918917
-Tumor Size (cm): N/A
